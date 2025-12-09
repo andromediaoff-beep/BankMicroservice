@@ -1,7 +1,9 @@
 # main.py
-from fastapi import FastAPI
+import uvicorn
+from fastapi import FastAPI, Request
 from contextlib import asynccontextmanager
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from database import engine, Base
 from auth import router as auth_router
 from accounts import router as accounts_router
@@ -26,11 +28,23 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+@app.exception_handler(StarletteHTTPException)
+async def error_404_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "Not Found", "path": str(request.url.path)}
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail}
+    )
 
 # Подключаем все роутеры
 app.include_router(auth_router)
 app.include_router(accounts_router)
 app.include_router(users_router)
+
 
 
 # Корневой эндпоинт
@@ -61,3 +75,6 @@ async def root():
         </body>
     </html>
     """
+
+if __name__ == '__main__':
+    uvicorn.run(app)
